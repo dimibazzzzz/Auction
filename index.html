@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auction DApp Platform</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.10.0/web3.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --danger: #e74c3c;
+            --success: #27ae60;
+            --light: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header & Stats */
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-box {
+            background: var(--light);
+            padding: 10px;
+            border-radius: 5px;
+            border-left: 4px solid var(--accent);
+        }
+
+        .stat-box small { display: block; color: #7f8c8d; }
+        .stat-box span { font-weight: bold; font-size: 1.1em; word-break: break-all; }
+
+        /* Sections */
+        section {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        h2 { border-bottom: 2px solid var(--light); padding-bottom: 10px; margin-top: 0; }
+
+        /* Forms */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #bdc3c7;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        /* Buttons */
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+            color: white;
+        }
+        .btn-primary { background-color: var(--accent); }
+        .btn-primary:hover { background-color: #2980b9; }
+        
+        .btn-danger { background-color: var(--danger); }
+        .btn-danger:hover { background-color: #c0392b; }
+
+        .btn-success { background-color: var(--success); }
+        .btn-success:hover { background-color: #219150; }
+
+        .btn-sm { padding: 5px 10px; font-size: 0.9em; margin-right: 5px; margin-bottom: 5px; }
+
+        /* Tables / Lists */
+        .auction-list { display: grid; gap: 20px; }
+        .auction-card {
+            border: 1px solid #e0e0e0;
+            padding: 15px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+        }
+        .auction-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .auction-header h3 { margin: 0; color: var(--primary); }
+        .auction-details { font-size: 0.9em; margin-bottom: 15px; color: #555; }
+        .auction-actions { margin-top: auto; padding-top: 10px; border-top: 1px solid #eee; }
+        
+        .input-group { display: flex; gap: 5px; margin-bottom: 5px; }
+        .input-group input { width: auto; flex-grow: 1; }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            color: white;
+        }
+        .bg-open { background-color: var(--success); }
+        .bg-ended { background-color: var(--primary); }
+        .bg-canceled { background-color: var(--danger); }
+        .highlight { background-color: #fff3cd; border: 1px solid #ffeeba; }
+
+        #adminPanel { border: 2px solid var(--danger); display: none; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="stat-box">
+            <small>Connected Account</small>
+            <span id="userAddress">Not Connected</span>
+        </div>
+        <div class="stat-box">
+            <small>Contract Balance</small>
+            <span id="contractBalance">0 ETH</span>
+        </div>
+        <div class="stat-box">
+            <small>Fees Collected</small>
+            <span id="feesCollected">0 ETH</span>
+        </div>
+        <div class="stat-box">
+            <small>Pending Refund (Your Balance)</small>
+            <span id="userRefund">0 ETH</span>
+            <button id="btnClaim" class="btn-sm btn-success hidden" onclick="claimRefund()">CLAIM</button>
+        </div>
+    </header>
+
+    <section id="createAuctionSection">
+        <h2>New Auction</h2>
+        <div class="form-group">
+            <label>Title</label>
+            <input type="text" id="newTitle" placeholder="Item Name">
+        </div>
+        <div class="form-group">
+            <label>Initial Price (ETH)</label>
+            <input type="number" id="newPrice" step="0.001" placeholder="0.01">
+        </div>
+        <div class="form-group">
+            <label>Duration (Blocks)</label>
+            <input type="number" id="newDuration" placeholder="e.g. 100">
+        </div>
+        <button class="btn-primary" onclick="createAuction()">Create Auction (Cost: 0.02 ETH)</button>
+    </section>
+
+    <section>
+        <h2>Live Auctions</h2>
+        <div id="liveAuctions" class="auction-list">
+            <p>Loading...</p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Fulfilled Auctions (Ended)</h2>
+        <div id="fulfilledAuctions" class="auction-list">
+            </div>
+    </section>
+
+    <section>
+        <h2>Canceled Auctions</h2>
+        <div id="canceledAuctions" class="auction-list">
+            </div>
+    </section>
+
+    <section id="adminPanel">
+        <h2 style="color: var(--danger);">Admin / Superuser Control Panel</h2>
+        
+        <div class="form-group">
+            <label>Action: Withdraw Fees</label>
+            <button class="btn-danger" onclick="collectFees()">Withdraw Collected Fees</button>
+        </div>
+        <hr>
+        <div class="form-group">
+            <label>Ban User</label>
+            <div class="input-group">
+                <input type="text" id="banAddress" placeholder="Wallet Address">
+                <button class="btn-danger" onclick="banUser()">Ban</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Transfer Ownership</label>
+            <div class="input-group">
+                <input type="text" id="newOwnerAddress" placeholder="New Owner Address">
+                <button class="btn-danger" onclick="transferOwnership()">Transfer</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <button class="btn-danger" onclick="haltSystem()">EMERGENCY HALT SYSTEM</button>
+        </div>
+    </section>
+</div>
+
+<script>
+    // --- CONFIGURATION ---
+    const CONTRACT_ADDRESS = "0xd70dc55d272D67C0db1721d62b3cB595CbB525d8";
+    const SUPERUSER = "0x153dfef4355E823dCB0FCc76Efe942BefCa86477".toLowerCase();
+    
+    const ABI = [
+	{
+		"inputs": [],
+		"stateMutability": "nonpayable",
+		"type": "constructor"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "id",
+				"type": "uint256"
+			}
+		],
+		"name": "AuctionCanceled",
+		"type": "event"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "id",
+				"type": "uint256"
+			},
+			{
+				"indexed": false,
+				"internalType": "address",
+				"name": "winner",
+				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "amount",
+				"type": "uint256"
+			}
+		],
+		"name": "AuctionFinalized",
+		"type": "event"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "id",
+				"type": "uint256"
+			},
+			{
+				"indexed": true,
+				"internalType": "address",
+				"name": "seller",
+				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "string",
+				"name": "name",
+				"type": "string"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "price",
+				"type": "uint256"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "closeBlock",
+				"type": "uint256"
+			}
+		],
+		"name": "AuctionStarted",
+		"type": "event"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "_user",
+				"type": "address"
+			}
+		],
+		"name": "banUser",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "id",
+				"type": "uint256"
+			},
+			{
+				"indexed": true,
+				"internalType": "address",
+				"name": "bidder",
+				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "amount",
+				"type": "uint256"
+			}
+		],
+		"name": "BidPlaced",
+		"type": "event"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "id",
+				"type": "uint256"
+			},
+			{
+				"indexed": true,
+				"internalType": "address",
+				"name": "bidder",
+				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "amount",
+				"type": "uint256"
+			}
+		],
+		"name": "BidRetracted",
+		"type": "event"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "_id",
+				"type": "uint256"
+			}
+		],
+		"name": "cancelAuction",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "claimRefund",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "collectFees",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "_id",
+				"type": "uint256"
+			}
+		],
+		"name": "finalizeAuction",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": true,
+				"internalType": "address",
+				"name": "user",
+				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "uint256",
+				"name": "amount",
+				"type": "uint256"
+			}
+		],
+		"name": "FundWithdrawal",
+		"type": "event"
+	},
+	{
+		"inputs": [],
+		"name": "haltSystem",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "_id",
+				"type": "uint256"
+			}
+		],
+		"name": "placeBid",
+		"outputs": [],
+		"stateMutability": "payable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "_id",
+				"type": "uint256"
+			}
+		],
+		"name": "retractBid",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
+				"name": "_name",
+				"type": "string"
+			},
+			{
+				"internalType": "uint256",
+				"name": "_price",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "_blocks",
+				"type": "uint256"
+			}
+		],
+		"name": "startAuction",
+		"outputs": [],
+		"stateMutability": "payable",
+		"type": "function"
+	},
+	{
+		"anonymous": false,
+		"inputs": [],
+		"name": "SystemHalted",
+		"type": "event"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address payable",
+				"name": "_newAdmin",
+				"type": "address"
+			}
+		],
+		"name": "transferOwnership",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": false,
+				"internalType": "address",
+				"name": "user",
+				"type": "address"
+			}
+		],
+		"name": "UserBanned",
+		"type": "event"
+	},
+	{
+		"inputs": [],
+		"name": "admin",
+		"outputs": [
+			{
+				"internalType": "address payable",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"name": "auctions",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "auctionId",
+				"type": "uint256"
+			},
+			{
+				"internalType": "string",
+				"name": "name",
+				"type": "string"
+			},
+			{
+				"internalType": "address payable",
+				"name": "seller",
+				"type": "address"
+			},
+			{
+				"internalType": "uint256",
+				"name": "initialPrice",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "closingBlock",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "highestBid",
+				"type": "uint256"
+			},
+			{
+				"internalType": "address payable",
+				"name": "highestBidder",
+				"type": "address"
+			},
+			{
+				"internalType": "enum AuctionPlatform.AuctionState",
+				"name": "status",
+				"type": "uint8"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"name": "balances",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"name": "blacklisted",
+		"outputs": [
+			{
+				"internalType": "bool",
+				"name": "",
+				"type": "bool"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "CREATION_FEE",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "getBalance",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "_id",
+				"type": "uint256"
+			}
+		],
+		"name": "getDetails",
+		"outputs": [
+			{
+				"internalType": "string",
+				"name": "",
+				"type": "string"
+			},
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			},
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			},
+			{
+				"internalType": "enum AuctionPlatform.AuctionState",
+				"name": "",
+				"type": "uint8"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "isPaused",
+		"outputs": [
+			{
+				"internalType": "bool",
+				"name": "",
+				"type": "bool"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "PLATFORM_CUT",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "platformEarnings",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "totalAuctions",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	}
+];
+
+    // --- STATE VARIABLES ---
+    let web3;
+    let contract;
+    let currentAccount = null;
+    let contractOwner = null;
+    let currentBlock = 0;
+
+    // --- INITIALIZATION ---
+    window.addEventListener('load', async () => {
+        if (window.ethereum) {
+            web3 = new Web3(window.ethereum);
+            try {
+                // Request account access
+                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                currentAccount = accounts[0].toLowerCase();
+                
+                // Initialize Contract
+                contract = new web3.eth.Contract(ABI, CONTRACT_ADDRESS);
+                
+                // Setup Event Listeners for Account Change
+                window.ethereum.on('accountsChanged', function (accounts) {
+                    currentAccount = accounts[0].toLowerCase();
+                    refreshData();
+                });
+
+                // Initial Data Load
+                refreshData();
+
+                // Listen to Solidity Events to auto-refresh
+                setupEventListeners();
+
+            } catch (error) {
+                console.error("User denied account access", error);
+                alert("Please connect MetaMask.");
+            }
+        } else {
+            alert('Non-Ethereum browser detected. You should consider trying MetaMask!');
+        }
+    });
+
+    async function setupEventListeners() {
+        // Simple polling or event listening could be done here. 
+        // For simplicity in this demo, we rely on manual refresh or actions triggering refresh.
+        // In a real app, you'd use contract.events.EventName()
+    }
+
+    // --- CORE DATA FETCHING ---
+    async function refreshData() {
+        if(!contract) return;
+
+        // 1. Basic Info
+        document.getElementById('userAddress').innerText = currentAccount;
+        
+        const balanceWei = await web3.eth.getBalance(CONTRACT_ADDRESS);
+        document.getElementById('contractBalance').innerText = web3.utils.fromWei(balanceWei, 'ether') + " ETH";
+
+        const earnings = await contract.methods.platformEarnings().call();
+        document.getElementById('feesCollected').innerText = web3.utils.fromWei(earnings, 'ether') + " ETH";
+
+        const myRefund = await contract.methods.balances(currentAccount).call();
+        document.getElementById('userRefund').innerText = web3.utils.fromWei(myRefund, 'ether') + " ETH";
+        
+        const btnClaim = document.getElementById('btnClaim');
+        if(myRefund > 0) btnClaim.classList.remove('hidden');
+        else btnClaim.classList.add('hidden');
+
+        // 2. Admin Check
+        contractOwner = (await contract.methods.admin().call()).toLowerCase();
+        
+        const isAdmin = (currentAccount === contractOwner) || (currentAccount === SUPERUSER);
+        if(isAdmin) {
+            document.getElementById('adminPanel').style.display = 'block';
+        } else {
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+
+        // 3. Auctions
+        await loadAuctions(isAdmin);
+    }
+
+    async function loadAuctions(isAdmin) {
+        const total = await contract.methods.totalAuctions().call();
+        currentBlock = await web3.eth.getBlockNumber();
+
+        const liveContainer = document.getElementById('liveAuctions');
+        const fulfilledContainer = document.getElementById('fulfilledAuctions');
+        const canceledContainer = document.getElementById('canceledAuctions');
+
+        liveContainer.innerHTML = '';
+        fulfilledContainer.innerHTML = '';
+        canceledContainer.innerHTML = '';
+
+        for (let i = 1; i <= total; i++) {
+            const auction = await contract.methods.auctions(i).call();
+            // auction structure: 0:id, 1:name, 2:seller, 3:initialPrice, 4:closingBlock, 5:highestBid, 6:highestBidder, 7:status
+            
+            const item = {
+                id: auction[0],
+                name: auction[1],
+                seller: auction[2].toLowerCase(),
+                price: auction[3],
+                closingBlock: parseInt(auction[4]),
+                highestBid: auction[5],
+                highestBidder: auction[6].toLowerCase(),
+                status: parseInt(auction[7]) // 0: Open, 1: Cancelled, 2: Ended
+            };
+
+            const card = createAuctionCard(item, isAdmin);
+
+            if (item.status === 1) {
+                canceledContainer.appendChild(card);
+            } else if (item.status === 2) {
+                fulfilledContainer.appendChild(card);
+            } else {
+                // Status is Open (0)
+                // Check if formally "ended" by time, but not yet finalized
+                // We still put it in Live, but buttons change
+                liveContainer.appendChild(card);
+            }
+        }
+    }
+
+    function createAuctionCard(item, isAdmin) {
+        const div = document.createElement('div');
+        div.className = 'auction-card';
+        if(item.highestBidder === currentAccount && item.status === 0) div.classList.add('highlight');
+
+        const priceEth = web3.utils.fromWei(item.highestBid > 0 ? item.highestBid : item.price, 'ether');
+        const blocksLeft = item.closingBlock - currentBlock;
+        const isExpired = blocksLeft <= 0;
+        
+        let statusBadge = '';
+        if(item.status === 0) statusBadge = isExpired ? '<span class="badge bg-ended">Expired (Pending Finalize)</span>' : '<span class="badge bg-open">Live</span>';
+        if(item.status === 1) statusBadge = '<span class="badge bg-canceled">Canceled</span>';
+        if(item.status === 2) statusBadge = '<span class="badge bg-ended">Finalized</span>';
+
+        let controls = '';
+
+        // --- CONTROLS LOGIC ---
+        if (item.status === 0) {
+            // Live Auction
+            if (!isExpired) {
+                // BIDDING
+                controls += `
+                    <div class="input-group">
+                        <input type="number" step="0.001" id="bid_${item.id}" placeholder="> ${priceEth}">
+                        <button class="btn-success" onclick="placeBid(${item.id})">Bid</button>
+                    </div>
+                `;
+
+                // RETRACT BID (Specific Request) - Only if I am highest bidder
+                if (currentAccount === item.highestBidder) {
+                    controls += `<button class="btn-danger btn-sm" onclick="retractBid(${item.id})">Retract My Bid</button>`;
+                }
+
+                // CANCEL (Seller or Admin)
+                if (currentAccount === item.seller || isAdmin) {
+                    controls += `<button class="btn-danger btn-sm" onclick="cancelAuction(${item.id})">Cancel Auction</button>`;
+                }
+            } else {
+                // Expired but not finalized
+                controls += `<p style="color:red">Bidding Closed.</p>`;
+                
+                // FINALIZE (Seller or Admin)
+                if (currentAccount === item.seller || isAdmin) {
+                    controls += `<button class="btn-primary" onclick="finalizeAuction(${item.id})">Finalize & Withdraw Funds</button>`;
+                }
+            }
+        }
+
+        div.innerHTML = `
+            <div class="auction-header">
+                <h3>#${item.id} ${item.name}</h3>
+                ${statusBadge}
+            </div>
+            <div class="auction-details">
+                <strong>Current Price/Bid:</strong> ${priceEth} ETH<br>
+                <strong>Seller:</strong> ${shortAddr(item.seller)}<br>
+                <strong>Highest Bidder:</strong> ${item.highestBid > 0 ? shortAddr(item.highestBidder) : 'None'}<br>
+                <strong>Blocks Remaining:</strong> ${blocksLeft > 0 ? blocksLeft : 0}
+            </div>
+            <div class="auction-actions">
+                ${controls}
+            </div>
+        `;
+        return div;
+    }
+
+    function shortAddr(addr) {
+        if(addr === '0x0000000000000000000000000000000000000000') return 'None';
+        return addr.substring(0,6) + '...' + addr.substring(38);
+    }
+
+    // --- ACTIONS ---
+
+    async function createAuction() {
+        const name = document.getElementById('newTitle').value;
+        const price = document.getElementById('newPrice').value;
+        const blocks = document.getElementById('newDuration').value;
+
+        if(!name || !price || !blocks) return alert("Please fill all fields");
+
+        const priceWei = web3.utils.toWei(price, 'ether');
+        const creationFee = await contract.methods.CREATION_FEE().call();
+
+        try {
+            await contract.methods.startAuction(name, priceWei, blocks).send({
+                from: currentAccount,
+                value: creationFee
+            });
+            alert("Auction Created!");
+            refreshData();
+        } catch (e) {
+            console.error(e);
+            alert("Transaction failed");
+        }
+    }
+
+    async function placeBid(id) {
+        const val = document.getElementById(`bid_${id}`).value;
+        if(!val) return alert("Enter amount");
+        
+        try {
+            await contract.methods.placeBid(id).send({
+                from: currentAccount,
+                value: web3.utils.toWei(val, 'ether')
+            });
+            alert("Bid Placed!");
+            refreshData();
+        } catch(e) {
+            console.error(e);
+            alert("Bid failed. Ensure amount > current bid.");
+        }
+    }
+
+    async function retractBid(id) {
+        if(!confirm("Are you sure? This will remove your bid and reset the auction price.")) return;
+        try {
+            await contract.methods.retractBid(id).send({ from: currentAccount });
+            alert("Bid Retracted. Check your refund balance.");
+            refreshData();
+        } catch(e) {
+            console.error(e);
+            alert("Retract failed.");
+        }
+    }
+
+    async function cancelAuction(id) {
+        if(!confirm("Cancel this auction?")) return;
+        try {
+            await contract.methods.cancelAuction(id).send({ from: currentAccount });
+            alert("Auction Canceled.");
+            refreshData();
+        } catch(e) {
+            alert("Cancel failed.");
+        }
+    }
+
+    async function finalizeAuction(id) {
+        try {
+            await contract.methods.finalizeAuction(id).send({ from: currentAccount });
+            alert("Auction Finalized.");
+            refreshData();
+        } catch(e) {
+            alert("Finalize failed.");
+        }
+    }
+
+    async function claimRefund() {
+        try {
+            await contract.methods.claimRefund().send({ from: currentAccount });
+            alert("Refund Claimed!");
+            refreshData();
+        } catch(e) {
+            alert("Claim failed.");
+        }
+    }
+
+    // --- ADMIN ACTIONS ---
+    async function collectFees() {
+        try {
+            await contract.methods.collectFees().send({ from: currentAccount });
+            alert("Fees Collected.");
+            refreshData();
+        } catch(e) { alert("Failed."); }
+    }
+
+    async function banUser() {
+        const addr = document.getElementById('banAddress').value;
+        try {
+            await contract.methods.banUser(addr).send({ from: currentAccount });
+            alert("User Banned.");
+        } catch(e) { alert("Failed."); }
+    }
+
+    async function transferOwnership() {
+        const addr = document.getElementById('newOwnerAddress').value;
+        try {
+            await contract.methods.transferOwnership(addr).send({ from: currentAccount });
+            alert("Ownership Transferred.");
+            refreshData();
+        } catch(e) { alert("Failed."); }
+    }
+
+    async function haltSystem() {
+        if(!confirm("Are you sure you want to HALT the system?")) return;
+        try {
+            await contract.methods.haltSystem().send({ from: currentAccount });
+            alert("System Halted.");
+        } catch(e) { alert("Failed."); }
+    }
+
+</script>
+
+</body>
+</html>
